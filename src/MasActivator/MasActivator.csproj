@@ -8,7 +8,7 @@
     <AssemblyName>WindowsActivationHelper</AssemblyName>
     <ApplicationManifest>App.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\app_icon.ico</ApplicationIcon>
-    <Version>1.2.5</Version>
+    <Version>1.2.6</Version>
     <Authors>阿波技术栈</Authors>
     <Company>阿波技术栈</Company>
     <Product>Windows 一键激活助手</Product>
