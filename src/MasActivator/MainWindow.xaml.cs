@@ -286,7 +286,7 @@ namespace MasActivator
             }
 
             TxtVersionBadge.Text = "v" + version;
-            TxtVersionFooter.Text = "Windows 激活 · 清理助手 · v" + version + " · © 2026 源动力";
+            TxtVersionFooter.Text = "Windows 激活 · 清理助手 · v" + version + " · © 2026 阿波技术栈";
         }
 
         /// <summary>

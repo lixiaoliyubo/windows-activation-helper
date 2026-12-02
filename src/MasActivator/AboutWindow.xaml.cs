@@ -28,7 +28,7 @@ namespace MasActivator
                 version = version.Substring(0, plusIndex);
             }
 
-            TxtAboutVersion.Text = "v" + version + " · © 2026 源动力";
+            TxtAboutVersion.Text = "v" + version + " · © 2026 阿波技术栈";
             LoadBrandLogo();
             LoadPromoImage();
         }

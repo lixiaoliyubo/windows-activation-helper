@@ -9,11 +9,11 @@
     <ApplicationManifest>App.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\app_icon.ico</ApplicationIcon>
     <Version>1.2.5</Version>
-    <Authors>源动力</Authors>
-    <Company>源动力</Company>
+    <Authors>阿波技术栈</Authors>
+    <Company>阿波技术栈</Company>
     <Product>Windows 一键激活助手</Product>
     <Description>Windows 图形化一键激活工具（官方 GVLK 密钥 + KMS 在线激活）</Description>
-    <Copyright>Copyright © 2026 源动力</Copyright>
+    <Copyright>Copyright © 2026 阿波技术栈</Copyright>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
