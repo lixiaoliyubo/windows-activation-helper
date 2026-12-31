@@ -251,6 +251,19 @@ namespace MasActivator
             TxtHeroSub.Text = "点击右侧「开始扫描」，先统计可释放空间";
             ScanProgress.Visibility = Visibility.Collapsed;
             ScanProgress.Value = 0;
+            SetScanButton(false);
+        }
+
+        /// <summary>
+        /// 切换顶部扫描按钮的形态：false =「开始扫描」（蓝色实心主按钮），
+        /// true =「再次扫描」（浅蓝描边次级按钮，扫描 / 清理完成后展示）。
+        /// </summary>
+        /// <param name="rescan">是否已扫描过、需要展示「再次扫描」。</param>
+        private void SetScanButton(bool rescan)
+        {
+            BtnScanClean.Content = rescan ? "再次扫描" : "开始扫描";
+            BtnScanClean.Style = (Style)FindResource(rescan ? "RescanButton" : "AccentButton");
+            BtnScanClean.IsEnabled = true;
         }
 
         private GroupUi BuildGroupCard(string category, List<CleanupItem> items)
@@ -287,10 +300,11 @@ namespace MasActivator
                 ToolTip = "展开 / 收起分组",
                 Child = group.Chevron
             };
+            // 展开 / 收起统一由组头的冒泡事件处理（箭头、标题、状态文字、组头空白区都能触发）。
+            // 子元素不要再各自绑 ToggleGroup：MouseLeftButtonUp 会冒泡到组头，绑两次等于一次点击切换两次、相互抵消
             AutomationProperties.SetName(chevBox, "分组按钮:" + category);
             chevBox.MouseEnter += (s, e) => chevBox.Background = Brush("#E7EEF9");
             chevBox.MouseLeave += (s, e) => chevBox.Background = Brushes.Transparent;
-            chevBox.MouseLeftButtonUp += (s, e) => ToggleGroup(group);
             head.Children.Add(chevBox);
 
             var bar = new Border
@@ -311,7 +325,6 @@ namespace MasActivator
                 VerticalAlignment = VerticalAlignment.Center,
                 Cursor = Cursors.Hand
             };
-            title.MouseLeftButtonUp += (s, e) => ToggleGroup(group);
 
             var headLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             headLeft.Children.Add(bar);
@@ -328,7 +341,6 @@ namespace MasActivator
                 Margin = new Thickness(10, 0, 0, 0),
                 Cursor = Cursors.Hand
             };
-            group.Status.MouseLeftButtonUp += (s, e) => ToggleGroup(group);
             Grid.SetColumn(group.Status, 2);
             head.Children.Add(group.Status);
 
@@ -484,6 +496,13 @@ namespace MasActivator
                 Child = row.Toggle
             };
             AutomationProperties.SetName(toggleBox, "明细按钮:" + item.Title);
+            toggleBox.MouseEnter += (s, e) => toggleBox.Background = Brush("#E7EEF9");
+            toggleBox.MouseLeave += (s, e) => toggleBox.Background = Brushes.Transparent;
+            toggleBox.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                ToggleDetails(row);
+            };
             Grid.SetColumn(toggleBox, 2);
             grid.Children.Add(toggleBox);
 
@@ -500,7 +519,8 @@ namespace MasActivator
             wrap.MouseLeave += (s, e) => wrap.Background = Brushes.Transparent;
             wrap.MouseLeftButtonUp += (s, e) =>
             {
-                if (IsInsideControl(e.OriginalSource, wrap)) return;
+                // 勾选框自己处理勾选；明细箭头已单独处理并标记 Handled，这里再兜底排除一次，避免重复切换
+                if (IsInsideControl(e.OriginalSource, wrap) || IsInsideElement(e.OriginalSource, toggleBox)) return;
                 ToggleDetails(row);
             };
             row.Root = wrap;
@@ -519,6 +539,20 @@ namespace MasActivator
             while (d != null && d != stopAt)
             {
                 if (d is System.Windows.Controls.Primitives.ButtonBase) return true;
+                d = d is Visual || d is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(d)
+                    : LogicalTreeHelper.GetParent(d);
+            }
+            return false;
+        }
+
+        /// <summary>判断点击源是否落在指定元素（含自身）的视觉 / 逻辑子树内。</summary>
+        private static bool IsInsideElement(object source, DependencyObject ancestor)
+        {
+            DependencyObject d = source as DependencyObject;
+            while (d != null)
+            {
+                if (ReferenceEquals(d, ancestor)) return true;
                 d = d is Visual || d is System.Windows.Media.Media3D.Visual3D
                     ? VisualTreeHelper.GetParent(d)
                     : LogicalTreeHelper.GetParent(d);
@@ -988,9 +1022,7 @@ namespace MasActivator
             StopScanVisual();
             StopTicker();
             ScanProgress.Visibility = Visibility.Collapsed;
-            BtnScanClean.Content = "开始扫描";
-            BtnScanClean.Style = (Style)FindResource("AccentButton");
-            BtnScanClean.IsEnabled = true;
+            SetScanButton(false);
             TxtHeroPrefix.Text = "已发现";
             TxtHeroUnitText.Text = "可清理垃圾";
             TxtHeroSub.Text = "已取消 · 已统计部分数据，可重新扫描";
@@ -1003,6 +1035,8 @@ namespace MasActivator
         {
             List<ItemUi> rows = AllRows().ToList();
             int gen = ++_runGen;
+            // 是否正常跑完（取消 / 异常时保持 false，收尾时按钮回到「开始扫描」）
+            bool completed = false;
             _isScanning = true;
             _cts = new CancellationTokenSource();
             CancellationToken token = _cts.Token;
@@ -1085,6 +1119,8 @@ namespace MasActivator
                 SetHeroValue(DiskCleaner.FormatSize(totalBytes));
                 TxtHeroSub.Text = "扫描完成：共 " + found + " 项可清理，合计 " + DiskCleaner.FormatSize(totalBytes)
                                   + " · 勾选后点「开始清理」";
+                completed = true;
+                SetScanButton(true);
             }
             catch (OperationCanceledException)
             {
@@ -1105,9 +1141,8 @@ namespace MasActivator
                     _isScanning = false;
                     StopTicker();
                     Log("扫描 finally 收尾");
-                    BtnScanClean.Content = "开始扫描";
-                    BtnScanClean.Style = (Style)FindResource("AccentButton");
-                    BtnScanClean.IsEnabled = true;
+                    // 扫描完成展示「再次扫描」；取消 / 失败则回到「开始扫描」
+                    if (!completed) SetScanButton(false);
                     if (_cts != null) { _cts.Dispose(); _cts = null; }
                     UpdateSummary();
                 }
@@ -1154,6 +1189,8 @@ namespace MasActivator
         private async Task RunCleanAsync(List<ItemUi> selected)
         {
             int gen = ++_runGen;
+            // 是否正常跑完（取消 / 异常时保持 false，收尾时按钮回到「开始扫描」）
+            bool completed = false;
             _isCleaning = true;
             _cts = new CancellationTokenSource();
             CancellationToken token = _cts.Token;
@@ -1255,6 +1292,9 @@ namespace MasActivator
                     ? "清理完成 · 有 " + failed + " 项未能删除（占用 / 权限），已被跳过"
                     : "清理完成，已清理项已重置，请重新扫描后再继续";
                 BtnClean.IsEnabled = false;
+                // 清理后扫描结果已清空，顶部按钮切为「再次扫描」提示用户重新统计
+                completed = true;
+                SetScanButton(true);
             }
             catch (OperationCanceledException)
             {
@@ -1276,9 +1316,7 @@ namespace MasActivator
                 {
                     _isCleaning = false;
                     StopTicker();
-                    BtnScanClean.Content = "开始扫描";
-                    BtnScanClean.Style = (Style)FindResource("AccentButton");
-                    BtnScanClean.IsEnabled = true;
+                    if (!completed) SetScanButton(false);
                     if (_cts != null) { _cts.Dispose(); _cts = null; }
                     UpdateSummary();
                 }
